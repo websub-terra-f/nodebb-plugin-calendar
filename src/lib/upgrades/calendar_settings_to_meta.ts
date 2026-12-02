@@ -41,9 +41,8 @@ module.exports = {
     if (Object.keys(merged).length) {
       await meta.settings.set("calendar", merged);
     }
-    if (old) {
-      await db.delete("plugin-calendar:settings");
-    }
+    // The 2.x key plugin-calendar:settings is left in place (no longer read), so
+    // the database still works with the 2.x plugin if the migration is rolled back.
   },
 };
 

@@ -40,7 +40,8 @@ const validTimeZone = (x: unknown): string | null => {
 };
 
 const convert = {
-  checkingInterval: (x: unknown) => parseInt(String(x), 10) || 60, // default 1 min
+  // default 1 min; at least 5 s (a negative value would make the daemon spin)
+  checkingInterval: (x: unknown) => Math.max(5, parseInt(String(x), 10) || 60),
   respondIfCanReply: bool, // default false
   mainPostOnly: bool, // default false
   calendarViews: (x: unknown) =>

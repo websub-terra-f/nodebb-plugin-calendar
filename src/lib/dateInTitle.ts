@@ -11,6 +11,7 @@ import { privilegeNames } from "./privileges";
 
 const privileges = (require.main as NodeJS.Module).require("./src/privileges");
 const slugify = (require.main as NodeJS.Module).require("./src/slugify");
+const meta = (require.main as NodeJS.Module).require("./src/meta");
 
 const MAX_LOCATION_LENGTH = 40;
 
@@ -71,8 +72,10 @@ export const makeSuffix = (
 };
 
 // Same conditions under which postSave keeps the event (otherwise it is stored as
-// [event-invalid] and not shown): valid, and the user may post events in the category.
-// (These hooks only see main posts, so mainPostOnly doesn't matter here.)
+// [event-invalid] and not shown): valid, the user may post events in the category,
+// and mandatory events only from users who may post those.
+// (These hooks only see main posts, so mainPostOnly doesn't matter here. The
+// filter:plugin-calendar.event.post veto is not consulted; nothing uses it.)
 const eventCounts = async (
   event: NonNullable<ReturnType<typeof parse>>,
   cid: number,
@@ -82,7 +85,25 @@ const eventCounts = async (
   if (failed || !cid || !uid) {
     return false;
   }
-  return !!(await privileges.categories.can(privilegeNames.canPost, cid, uid));
+  if (!(await privileges.categories.can(privilegeNames.canPost, cid, uid))) {
+    return false;
+  }
+  return (
+    !event.mandatory ||
+    !!(await privileges.categories.can(privilegeNames.canMandatoryPost, cid, uid))
+  );
+};
+
+// Core checks the title length before this hook adds the date, and checks it again
+// on every edit of the main post (the composer sends the full title). Keep
+// title + date within the limit, shortening the title if needed.
+const fitTitle = (base: string, suffix: string): string => {
+  const max = parseInt(meta.config.maximumTitleLength, 10) || 255;
+  if (base.length + suffix.length <= max) {
+    return base + suffix;
+  }
+  const room = Math.max(1, max - suffix.length - 1);
+  return `${base.slice(0, room).trimEnd()}…${suffix}`;
 };
 
 const titleWithDate = async (
@@ -102,7 +123,10 @@ const titleWithDate = async (
     // Event removed from the main post: drop a stale suffix.
     return base !== title ? base : null;
   }
-  return base + makeSuffix(event.startDate, event.location, dateInTitleTimeZone);
+  return fitTitle(
+    base,
+    makeSuffix(event.startDate, event.location, dateInTitleTimeZone)
+  );
 };
 
 interface TopicHookData {
@@ -133,12 +157,13 @@ export const topicEdit = async (data: TopicHookData): Promise<TopicHookData> => 
   if (!data.topic.title || stripSuffix(data.topic.title) === data.topic.title) {
     return data;
   }
-  // data.uid is the editor (topic.uid is the original author), as in postSave
+  // topic.uid is the author (data.uid the editor): the author's privileges decide
+  // whether the event counts, as in postSave
   const title = await titleWithDate(
     data.topic.title,
     data.data.content || "",
     toInt(data.topic.cid),
-    toInt(data.data.uid || data.topic.uid)
+    toInt(data.topic.uid || data.data.uid)
   );
   if (title !== null) {
     data.topic.title = title;

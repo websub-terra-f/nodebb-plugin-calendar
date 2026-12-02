@@ -28,6 +28,33 @@ const translator = (require.main as NodeJS.Module).require("./src/translator");
 export const translationArg = (str: string): string =>
   translator.escape(String(str || "")).replace(/,/g, "&#44;");
 
+// Email subjects are plain text, but the emailer only undoes lodash's five entities;
+// event names are stored validator-escaped (&#x27; &#x2F;) and translation args
+// carry &#44; and &lsqb;. Decode all of them; keep "[[" from becoming a token again
+// when the emailer translates the subject.
+const NAMED_ENTITIES: Record<string, string> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  lsqb: "[",
+  rsqb: "]",
+};
+export const plainSubject = (str: string): string =>
+  str
+    .replace(/&(#\d+|#x[\da-f]+|[a-z]+);/gi, (whole, code: string) => {
+      if (code[0] === "#") {
+        const n =
+          code[1].toLowerCase() === "x"
+            ? parseInt(code.slice(2), 16)
+            : parseInt(code.slice(1), 10);
+        return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : whole;
+      }
+      return NAMED_ENTITIES[code.toLowerCase()] ?? whole;
+    })
+    .replace(/\[\[/g, "[​[");
+
 const emailNotification = async ({
   uid,
   event,
@@ -44,14 +71,14 @@ const emailNotification = async ({
   const [userData, userSettings, response] = await Promise.all([
     getUserFields(uid, ["username", "userslug"]),
     getUserSettings(uid),
-    getUserResponse({ pid: event.pid, uid, day: event.day }),
+    // throws no-privileges for someone who may view but not respond (mandatory
+    // events notify all viewers): treat that as "no response yet"
+    getUserResponse({ pid: event.pid, uid, day: event.day }).catch(() => undefined),
   ]);
 
   if (userSettings.sendPostNotifications) {
     const parsed = await escapeEvent(event);
-    parsed.responses = {
-      [uid]: response,
-    };
+    parsed.responses = response ? { [uid]: response } : {};
 
     // The card contains [[calendar:...]]/[[moment:...]] tokens and v4's emailer only
     // renders (no translation), so translate it here in the recipient's language.
@@ -65,7 +92,12 @@ const emailNotification = async ({
     await sendEmail("notif_plugin_calendar_event_reminder", uid, {
       pid: event.pid,
       // core prefixes the subject with [site title] itself
-      subject: `[[calendar:event_starting, ${message}, ${translationArg(event.name)}]]`,
+      subject: plainSubject(
+        await translator.translate(
+          `[[calendar:event_starting, ${message}, ${translationArg(event.name)}]]`,
+          lang
+        )
+      ),
       content: content.replace(/"\/\//g, '"https://'),
       site_title: meta.config.title || "NodeBB",
       username: userData.username,
@@ -127,8 +159,15 @@ const notify = async ({
   });
   await pushNotif(notif, uids);
 
+  // one failing address must not stop the emails to everyone else
   await Promise.all(
-    uids.map((uid) => emailNotification({ uid, event, message }))
+    uids.map((uid) =>
+      emailNotification({ uid, event, message }).catch((err) => {
+        winston.warn(
+          `[plugin-calendar] Reminder email to uid ${uid} for pid ${event.pid} failed: ${err.message}`
+        );
+      })
+    )
   );
 };
 

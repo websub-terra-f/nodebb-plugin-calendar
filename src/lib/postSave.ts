@@ -22,8 +22,12 @@ const postSave: filter__post_save = async (data) => {
   const { post } = data;
   const eventInfo = parse(post.content);
 
-  const uid = post.uid || post.editor || data.uid || 0;
   const pid = parseInt(post.pid || data.data.pid || "", 10);
+  // On an edit `post` only has the editor; the event belongs to the post's author,
+  // whose privileges count (a moderator fixing a typo must not drop the event).
+  const ownerUid =
+    post.uid || (pid ? parseInt(await getPostField(pid, "uid"), 10) || 0 : 0);
+  const uid = ownerUid || post.editor || data.uid || 0;
   const tid = parseInt(post.tid || (await getPostField(pid, "tid")), 10);
 
   // delete event if no longer in post
