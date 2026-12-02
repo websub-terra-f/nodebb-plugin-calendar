@@ -17,10 +17,11 @@ const pluginSockets = (require.main as NodeJS.Module).require("./src/socket.io/p
 const posts = (require.main as NodeJS.Module).require("./src/posts");
 const topics = (require.main as NodeJS.Module).require("./src/topics");
 
+// looked up at call time, so wrappers added later by other plugins apply
 const can = {
-  posts: privileges.posts.can,
-  topics: privileges.topics.can,
-  categories: privileges.categories.can,
+  posts: (...args: unknown[]) => privileges.posts.can(...args),
+  topics: (...args: unknown[]) => privileges.topics.can(...args),
+  categories: (...args: unknown[]) => privileges.categories.can(...args),
 };
 const tidFromPid = (pid: number) => posts.getPostField(pid, "tid");
 const topicIsDeleted = (tid: number) => topics.getTopicField(tid, "deleted");

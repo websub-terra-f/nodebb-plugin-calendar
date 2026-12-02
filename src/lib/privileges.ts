@@ -4,10 +4,12 @@ import { getSetting } from "./settings";
 const privileges = (require.main as NodeJS.Module).require("./src/privileges");
 const { getCidByPid } = (require.main as NodeJS.Module).require("./src/posts");
 
-const privilegesPostCan = privileges.posts.can;
-const privilegesTopicCan = privileges.topics.can;
-const filterUidsByCid = privileges.categories.filterUids;
-const filterPids = privileges.posts.filter;
+// Looked up at call time: another plugin (e.g. topic-blacklist) may wrap these
+// after this module has loaded.
+const privilegesPostCan = (...args: unknown[]) => privileges.posts.can(...args);
+const privilegesTopicCan = (...args: unknown[]) => privileges.topics.can(...args);
+const filterUidsByCid = (...args: unknown[]) => privileges.categories.filterUids(...args);
+const filterPids = (...args: unknown[]) => privileges.posts.filter(...args);
 
 const privilegeNames = {
   canPost: "plugin_calendar:event:post",
