@@ -125,8 +125,12 @@ const fitTitle = (
     }
   }
   const room = max - suffix.length - 1;
+  if (room < 1) {
+    // a limit this small leaves no room for a date at all
+    return base;
+  }
   let cut = "";
-  for (const char of Array.from(base)) {
+  for (const char of graphemes(base)) {
     if (cut.length + char.length > room) {
       break;
     }
@@ -134,6 +138,20 @@ const fitTitle = (
   }
   return `${cut.trimEnd()}…${suffix}`;
 };
+
+// User-perceived characters, so flags and ZWJ emoji are never cut in half
+// (falls back to code points without Intl.Segmenter).
+function graphemes(str: string): string[] {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { Segmenter } = Intl as any;
+  if (typeof Segmenter !== "function") {
+    return Array.from(str);
+  }
+  return Array.from(
+    new Segmenter("nl", { granularity: "grapheme" }).segment(str),
+    (s: { segment: string }) => s.segment
+  );
+}
 
 const titleWithDate = async (
   title: string,

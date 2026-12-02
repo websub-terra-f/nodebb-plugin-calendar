@@ -12,6 +12,7 @@ const {
   push: pushNotif,
 } = (require.main as NodeJS.Module).require("./src/notifications");
 const { getPostFields } = (require.main as NodeJS.Module).require("./src/posts");
+const privileges = (require.main as NodeJS.Module).require("./src/privileges");
 const meta = (require.main as NodeJS.Module).require("./src/meta");
 const {
   getUidsFromSet,
@@ -153,6 +154,15 @@ const notify = async ({
 
   const postData = await getPostFields(event.pid, ["tid", "content", "title"]);
 
+  // Only people who may read the topic: the emails below don't go through
+  // filter:notification.push, and topic-level rules (e.g. topic-blacklist, which
+  // wraps this function) would otherwise be skipped.
+  const readers: number[] = await privileges.topics.filterUids(
+    "topics:read",
+    postData.tid,
+    uids
+  );
+
   const notif = await createNotif({
     bodyShort: `[[calendar:event_starting, ${message}, ${translationArg(event.name)}]]`,
     bodyLong: postData.content,
@@ -162,11 +172,11 @@ const notify = async ({
     from: event.uid,
     path: `/post/${event.pid}`,
   });
-  await pushNotif(notif, uids);
+  await pushNotif(notif, readers);
 
   // one failing address must not stop the emails to everyone else
   await Promise.all(
-    uids.map((uid) =>
+    readers.map((uid) =>
       emailNotification({ uid, event, message }).catch((err) => {
         winston.warn(
           `[plugin-calendar] Reminder email to uid ${uid} for pid ${event.pid} failed: ${err.message}`
