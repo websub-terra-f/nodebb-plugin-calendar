@@ -23,11 +23,24 @@ const postSave: filter__post_save = async (data) => {
   const eventInfo = parse(post.content);
 
   const pid = parseInt(post.pid || data.data.pid || "", 10);
-  // On an edit `post` only has the editor; the event belongs to the post's author,
-  // whose privileges count (a moderator fixing a typo must not drop the event).
+  // On an edit `post` only has the editor; the event belongs to the post's author.
+  // The event is kept if the author or the editor may post it, so a moderator's
+  // typo fix neither needs the event privilege nor drops the event of an author
+  // who has since lost it.
+  const editor = post.editor || 0;
   const ownerUid =
     post.uid || (pid ? parseInt(await getPostField(pid, "uid"), 10) || 0 : 0);
-  const uid = ownerUid || post.editor || data.uid || 0;
+  const uid = ownerUid || editor || data.uid || 0;
+  const editorToo = editor && editor !== uid ? [editor] : [];
+  const anyMay = async (check: (tid: number, uid: number) => Promise<boolean>) => {
+    for (const who of [uid, ...editorToo]) {
+      // eslint-disable-next-line no-await-in-loop
+      if (await check(tid, who)) {
+        return true;
+      }
+    }
+    return false;
+  };
   const tid = parseInt(post.tid || (await getPostField(pid, "tid")), 10);
 
   // delete event if no longer in post
@@ -84,11 +97,11 @@ const postSave: filter__post_save = async (data) => {
     return await invalid();
   }
 
-  if (!(await canPostEvent(tid, uid))) {
+  if (!(await anyMay(canPostEvent))) {
     return await invalid();
   }
 
-  if (eventInfo.mandatory && !(await canPostMandatoryEvent(tid, uid))) {
+  if (eventInfo.mandatory && !(await anyMay(canPostMandatoryEvent))) {
     return await invalid();
   }
 

@@ -76,41 +76,70 @@ export const makeSuffix = (
 // and mandatory events only from users who may post those.
 // (These hooks only see main posts, so mainPostOnly doesn't matter here. The
 // filter:plugin-calendar.event.post veto is not consulted; nothing uses it.)
+// On an edit, the author or the editor (uids) may provide the privilege, as in postSave.
 const eventCounts = async (
   event: NonNullable<ReturnType<typeof parse>>,
   cid: number,
-  uid: number
+  uids: number[]
 ): Promise<boolean> => {
   const [failed] = validateEvent(event);
-  if (failed || !cid || !uid) {
+  if (failed || !cid) {
     return false;
   }
-  if (!(await privileges.categories.can(privilegeNames.canPost, cid, uid))) {
+  const can = async (privilege: string) => {
+    for (const uid of uids.filter(Boolean)) {
+      // eslint-disable-next-line no-await-in-loop
+      if (await privileges.categories.can(privilege, cid, uid)) {
+        return true;
+      }
+    }
+    return false;
+  };
+  if (!(await can(privilegeNames.canPost))) {
     return false;
   }
-  return (
-    !event.mandatory ||
-    !!(await privileges.categories.can(privilegeNames.canMandatoryPost, cid, uid))
-  );
+  return !event.mandatory || can(privilegeNames.canMandatoryPost);
 };
 
 // Core checks the title length before this hook adds the date, and checks it again
 // on every edit of the main post (the composer sends the full title). Keep
-// title + date within the limit, shortening the title if needed.
-const fitTitle = (base: string, suffix: string): string => {
+// title + date within the limit: shorten the title, and if even that doesn't
+// leave room, drop the location from the date. Lengths are UTF-16 units like
+// core's check, but the title is only cut between characters (no half emoji).
+const MIN_TITLE = 10;
+const fitTitle = (
+  base: string,
+  event: { startDate: number; location: string },
+  timeZone: string
+): string => {
   const max = parseInt(meta.config.maximumTitleLength, 10) || 255;
+  let suffix = makeSuffix(event.startDate, event.location, timeZone);
   if (base.length + suffix.length <= max) {
     return base + suffix;
   }
-  const room = Math.max(1, max - suffix.length - 1);
-  return `${base.slice(0, room).trimEnd()}…${suffix}`;
+  if (max - suffix.length - 1 < MIN_TITLE) {
+    // " (Zaterdag 5-12-2026)": the old plugin's format without location
+    suffix = makeSuffix(event.startDate, "", timeZone).replace(/ @ TBD\)$/, ")");
+    if (base.length + suffix.length <= max) {
+      return base + suffix;
+    }
+  }
+  const room = max - suffix.length - 1;
+  let cut = "";
+  for (const char of Array.from(base)) {
+    if (cut.length + char.length > room) {
+      break;
+    }
+    cut += char;
+  }
+  return `${cut.trimEnd()}…${suffix}`;
 };
 
 const titleWithDate = async (
   title: string,
   content: string,
   cid: number,
-  uid: number
+  uids: number[]
 ): Promise<string | null> => {
   const { dateInTitle, dateInTitleTimeZone } = await getSettings();
   if (!dateInTitle || typeof title !== "string" || typeof content !== "string") {
@@ -118,15 +147,12 @@ const titleWithDate = async (
   }
   const base = stripSuffix(title);
   const parsed = parse(content);
-  const event = parsed && (await eventCounts(parsed, cid, uid)) ? parsed : null;
+  const event = parsed && (await eventCounts(parsed, cid, uids)) ? parsed : null;
   if (!event) {
     // Event removed from the main post: drop a stale suffix.
     return base !== title ? base : null;
   }
-  return fitTitle(
-    base,
-    makeSuffix(event.startDate, event.location, dateInTitleTimeZone)
-  );
+  return fitTitle(base, event, dateInTitleTimeZone);
 };
 
 interface TopicHookData {
@@ -141,7 +167,7 @@ export const topicCreate = async (data: TopicHookData): Promise<TopicHookData> =
     data.topic.title || "",
     data.data.content || "",
     toInt(data.topic.cid || data.data.cid),
-    toInt(data.data.uid || data.topic.uid)
+    [toInt(data.data.uid || data.topic.uid)]
   );
   if (title !== null) {
     data.topic.title = title;
@@ -157,13 +183,13 @@ export const topicEdit = async (data: TopicHookData): Promise<TopicHookData> => 
   if (!data.topic.title || stripSuffix(data.topic.title) === data.topic.title) {
     return data;
   }
-  // topic.uid is the author (data.uid the editor): the author's privileges decide
-  // whether the event counts, as in postSave
+  // topic.uid is the author, data.uid the editor: either may provide the
+  // privilege, as in postSave
   const title = await titleWithDate(
     data.topic.title,
     data.data.content || "",
     toInt(data.topic.cid),
-    toInt(data.topic.uid || data.data.uid)
+    [toInt(data.topic.uid), toInt(data.data.uid)]
   );
   if (title !== null) {
     data.topic.title = title;

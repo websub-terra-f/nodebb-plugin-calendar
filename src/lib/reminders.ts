@@ -73,7 +73,12 @@ const emailNotification = async ({
     getUserSettings(uid),
     // throws no-privileges for someone who may view but not respond (mandatory
     // events notify all viewers): treat that as "no response yet"
-    getUserResponse({ pid: event.pid, uid, day: event.day }).catch(() => undefined),
+    getUserResponse({ pid: event.pid, uid, day: event.day }).catch((err) => {
+      if (err && err.message === "[[error:no-privileges]]") {
+        return undefined;
+      }
+      throw err; // logged per recipient in notify
+    }),
   ]);
 
   if (userSettings.sendPostNotifications) {

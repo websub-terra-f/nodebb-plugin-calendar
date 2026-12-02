@@ -21,8 +21,8 @@ export interface Settings {
 
 // Stored via core's settings module (hash `settings:calendar`), which the ACP page
 // writes through the `settings` client module. Values come back as strings, and
-// checkboxes may be stored as 'on'. Older data (plugin-calendar:settings) is moved
-// over by upgrades/settings_to_meta.
+// checkboxes may be stored as 'on'. Older data (plugin-calendar:settings) is copied
+// over by upgrades/calendar_settings_to_meta; the old key stays for a rollback.
 export const settingsKey = "calendar";
 
 const bool = (x: unknown) => x === true || x === "true" || x === "on";
