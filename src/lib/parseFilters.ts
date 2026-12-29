@@ -68,7 +68,8 @@ const parsePost: filter__parse_post = async (data) => {
 
 const rawPattern = /\[event\]\s*\[name\](.*)\[\/name\][\s\S]*\[\/event\]/;
 const wrapperPattern = /(?:<span class="hidden">)?plugin-calendar-event-wrapper:start \|\|\|(.*?)\|\|\|(<\/span>)?[\s\S]*(?:<span class="hidden">)?plugin-calendar-event-wrapper:end(<\/span>)?/;
-const shortEvent = (full: string, name: string) => `<p>| [[calendar:event_title]]: ${reescape(name)} |</p>`;
+// no translation token: NodeBB 4 does not translate the content of post summaries
+const shortEvent = (full: string, name: string) => `<p>📅 ${reescape(name)}</p>`;
 
 const postSummary: filter__post_getPostSummaryByPids = async (data) => {
   data.posts.forEach((post) => {
