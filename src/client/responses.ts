@@ -68,17 +68,22 @@ const badgeClass: Record<Response, string> = {
   no: 'text-bg-danger',
 };
 
-// e.g. "di 1 dec 2026, 14:32" in the forum language
-const formatWhen = (timestamp: number): string => {
+// e.g. "di 1 dec 2026, 14:32" in the forum language; `short` leaves out the weekday,
+// and the year when it is the current one
+const formatWhen = (timestamp: number, short = false): string => {
   const lang = (config.userLang || 'en-GB').replace(/_/g, '-');
   const options: Intl.DateTimeFormatOptions = {
-    weekday: 'short',
     day: 'numeric',
     month: 'short',
-    year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
   };
+  if (!short) {
+    options.weekday = 'short';
+  }
+  if (!short || new Date(timestamp).getFullYear() !== new Date().getFullYear()) {
+    options.year = 'numeric';
+  }
   try {
     return new Date(timestamp).toLocaleString(lang, options);
   } catch (e) {
@@ -107,7 +112,7 @@ const getSortMode = (): SortMode => {
     // storage unavailable (private mode, blocked site data)
   }
   const mode = stored || calendarConfig().responsesSort;
-  return mode === 'time' ? 'time' : 'alpha';
+  return mode === 'alpha' ? 'alpha' : 'time';
 };
 const setSortMode = (mode: SortMode) => {
   try {
@@ -121,10 +126,12 @@ type Sortable = { displayname?: string, respondedAt?: number | null };
 const byName = (a: Sortable, b: Sortable) => (a.displayname || '')
   .localeCompare(b.displayname || '', undefined, { sensitivity: 'base' });
 // First come first: responses from before the history existed (no time) come first.
+// Those keep the server's order, which on MongoDB is the order of responding (new members
+// are appended to a set).
 const byTime = (a: Sortable, b: Sortable) => {
   const ta = a.respondedAt ?? -Infinity;
   const tb = b.respondedAt ?? -Infinity;
-  return ta === tb ? byName(a, b) : ta - tb;
+  return ta === tb ? 0 : ta - tb;
 };
 
 const historyList = (container: HTMLElement) => container.querySelector<HTMLElement>('.plugin-calendar-event-responses-history-list');
@@ -235,14 +242,21 @@ const loadLists = async (container: HTMLElement): Promise<boolean> => {
 
   const sorted = responseValues.map(type => [...responses[type]].sort(compare));
   const nobody = await translate('[[calendar:nobody]]');
+  // for the one-line preview; core names deleted accounts with a translation key
+  const former = await translate('[[global:former-user]]');
+  const previewNames = sorted.map(list => list.map(({ displayname }) => (
+    displayname === '[[global:former-user]]' ? former : decodeEntities(displayname || '')
+  )));
   const html = await Promise.all(responseValues.map((responseType, i) => render(
     'partials/calendar/event/response-list',
     {
       responseType,
       names,
+      showTime: sort === 'time',
       users: sorted[i].map(user => ({
         ...user,
         respondedAtText: user.respondedAt ? formatWhen(user.respondedAt) : '',
+        respondedAtShort: user.respondedAt ? formatWhen(user.respondedAt, true) : '',
       })),
     }
   ).then(rendered => translate(rendered))));
@@ -261,6 +275,8 @@ const loadLists = async (container: HTMLElement): Promise<boolean> => {
     const ul = lists.querySelector<HTMLElement>(`.plugin-calendar-event-responses-list-${type}`);
     if (ul) {
       ul.innerHTML = html[i];
+      // one name per line with the time behind it
+      ul.classList.toggle('plugin-calendar-responses-by-time', names && sort === 'time');
     }
     container.querySelectorAll<HTMLElement>(`[data-count="${type}"]`).forEach((count) => {
       count.textContent = String(responses[type].length);
@@ -268,7 +284,7 @@ const loadLists = async (container: HTMLElement): Promise<boolean> => {
     const preview = lists.querySelector<HTMLElement>(`[data-preview="${type}"]`);
     if (preview) {
       preview.textContent = sorted[i].length ?
-        sorted[i].map(user => decodeEntities(user.displayname || '')).join(', ') :
+        previewNames[i].join(', ') :
         nobody;
     }
   });

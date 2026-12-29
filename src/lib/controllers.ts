@@ -5,9 +5,11 @@ import { canViewPost } from "./privileges";
 import eventTemplate from "./templates";
 import { getUserResponse } from "./responses";
 import { getSetting } from "./settings";
+import { getStatus } from "./googleCalendar";
 
 const { filterCids } = (require.main as NodeJS.Module).require("./src/privileges").categories;
 const { getAllCategoryFields } = (require.main as NodeJS.Module).require("./src/categories");
+const { isAdministrator } = (require.main as NodeJS.Module).require("./src/user");
 const routeHelpers = (require.main as NodeJS.Module).require("./src/routes/helpers");
 
 // Category colours are admin input; only let plain colour values into the <style> tag
@@ -207,6 +209,18 @@ const controllers = (router: Router, middleware: any): void => {
   routeHelpers.setupPageRoute(router, "/calendar", renderPageHandler);
   routeHelpers.setupPageRoute(router, "/calendar/event/:eventPid", renderPageHandler);
   routeHelpers.setupPageRoute(router, "/calendar/event/:eventPid/:eventDay", renderPageHandler);
+
+  const renderGoogle: RequestHandler = async (req, res) => {
+    const { configured, invalid } = await getStatus();
+    const isAdmin = await isAdministrator((req as Request & { uid: number }).uid);
+    res.render("google-calendar", {
+      title: "Google Calendar",
+      configured,
+      isAdmin,
+      invalid: isAdmin && invalid > 0, // tell only admins that an address is wrong
+    });
+  };
+  routeHelpers.setupPageRoute(router, "/google-calendar", [middleware.ensureLoggedIn], renderGoogle);
 };
 
 export default controllers;

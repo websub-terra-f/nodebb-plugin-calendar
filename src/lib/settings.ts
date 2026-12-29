@@ -17,6 +17,8 @@ export interface Settings {
   responsesDisplay: "avatars" | "names";
   // default order of response lists (viewers can switch in the card)
   responsesSort: "alpha" | "time";
+  // secret iCal addresses of the calendars on /google-calendar, one per line
+  googleCalendars: string;
 }
 
 // Stored via core's settings module (hash `settings:calendar`), which the ACP page
@@ -49,7 +51,8 @@ const convert = {
   dateInTitle: bool, // default false
   dateInTitleTimeZone: (x: unknown) => validTimeZone(x) || "Europe/Amsterdam",
   responsesDisplay: (x: unknown): "avatars" | "names" => (x === "avatars" ? "avatars" : "names"),
-  responsesSort: (x: unknown): "alpha" | "time" => (x === "time" ? "time" : "alpha"),
+  responsesSort: (x: unknown): "alpha" | "time" => (x === "alpha" ? "alpha" : "time"),
+  googleCalendars: (x: unknown) => (typeof x === "string" ? x.trim() : ""),
 };
 
 const getSettings = async (): Promise<Settings> => {
@@ -63,6 +66,7 @@ const getSettings = async (): Promise<Settings> => {
     dateInTitleTimeZone: convert.dateInTitleTimeZone(raw.dateInTitleTimeZone),
     responsesDisplay: convert.responsesDisplay(raw.responsesDisplay),
     responsesSort: convert.responsesSort(raw.responsesSort),
+    googleCalendars: convert.googleCalendars(raw.googleCalendars),
   };
 };
 

@@ -243,7 +243,7 @@ const getAll = async (
     keys = selection.map((val) => `${listKey}:pid:${pid}:responses:${val}`);
   }
 
-  const responseUids: string[] = await getSetsMembers(keys);
+  const responseUids: string[][] = await getSetsMembers(keys);
   const userFields = [
     "uid",
     "userslug",
@@ -260,9 +260,10 @@ const getAll = async (
     ),
     respondedAtMap(pid, day),
   ]);
-  const withTime = (list: User[] = [], value: Response): RespondedUser[] =>
-    list.map((user) => {
-      const change = latest.get(String(user.uid));
+  // by the stored uid: a deleted account comes back with uid 0
+  const withTime = (list: User[] = [], uids: string[], value: Response): RespondedUser[] =>
+    list.map((user, i) => {
+      const change = latest.get(String(uids[i]));
       return {
         ...user,
         respondedAt: change && change.to === value ? change.timestamp : null,
@@ -271,7 +272,7 @@ const getAll = async (
 
   const collection = {} as ResponseCollection;
   selection.forEach((value, i) => {
-    collection[value] = withTime(users[i], value);
+    collection[value] = withTime(users[i], responseUids[i], value);
   });
   return collection;
 };

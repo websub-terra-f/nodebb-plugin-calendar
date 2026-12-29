@@ -29,9 +29,11 @@
   "date_in_title_header": "Date in title",
   "responses_display": "Show who responded as",
   "responses_display_avatars": "Profile pictures",
-  "responses_display_names": "A list of names",
+  "responses_display_names": "Names with a small picture",
   "responses_sort": "Default order of who responded",
   "responses_sort_alpha": "Alphabetical",
   "responses_sort_time": "By time of response (first first)",
-  "responses_sort_help": "Viewers can switch the order in the event; their choice is remembered in their browser. Responses from before the response history existed have no time and are listed first."
+  "responses_sort_help": "Viewers can switch the order in the event; their choice is remembered in their browser. Sorted by time, the time is shown after the name. Responses from before the response history existed have no time; they are listed first, in the order they came in.",
+  "google_help": "Calendar on the page /google-calendar, for logged-in members only. The calendar can stay private in Google. The address is in Google Calendar under the calendar's settings, Integrate calendar: Secret address in iCal format. Anyone with that address can read the calendar, so do not share it.",
+  "google_addresses": "Secret iCal addresses (one per line)"
 }

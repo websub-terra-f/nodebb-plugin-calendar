@@ -61,5 +61,9 @@
   "sort_time": "Tijd",
   "your_response": "Jouw antwoord",
   "who": "Wie",
-  "nobody": "Nog niemand"
+  "nobody": "Nog niemand",
+  "google_not_configured": "De Google Calendar is nog niet ingesteld.",
+  "google_invalid": "Een ingesteld adres is geen geheim iCal-adres van Google Agenda en wordt overgeslagen.",
+  "google_configure": "Instellen",
+  "google_unavailable": "De Google Calendar kan nu niet worden opgehaald. Probeer het later opnieuw."
 }

@@ -50,7 +50,9 @@ Before do anything with the Calendar, make sure you have the correct settings se
  * Response system for easy user responses (yes, maybe, no)
  * Configurable automated reminders for upcoming events using NodeBB's notifications system
  * Centralized calendar interface to view all upcoming events
+ * Responses in order of responding (with the time) or alphabetically
  * Response history: who changed their response, from what to what, and when
+ * Page `/google-calendar`: private Google calendars for logged-in members. The server reads them through Google's secret iCal address (set in the ACP); the address is never sent to the browser
  * Optional date and location in the topic title (*Date in title*)
 
 ## How event creation works

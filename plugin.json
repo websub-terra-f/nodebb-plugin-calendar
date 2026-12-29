@@ -85,6 +85,7 @@
   ],
   "modules": {
     "../client/calendar.js": "build/public/calendar/page.js",
+    "../client/google-calendar.js": "build/public/calendar/google.js",
     "calendar/event.js": "build/public/client/event.js",
     "calendar/composer.js": "build/public/client/composer.js",
     "../admin/plugins/calendar.js": "public/admin.js"

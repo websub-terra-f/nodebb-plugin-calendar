@@ -61,5 +61,9 @@
   "sort_time": "Time",
   "your_response": "Your response",
   "who": "Who",
-  "nobody": "Nobody yet"
+  "nobody": "Nobody yet",
+  "google_not_configured": "The Google calendar has not been set up yet.",
+  "google_invalid": "One of the addresses is not a secret Google iCal address and is ignored.",
+  "google_configure": "Set up",
+  "google_unavailable": "The Google calendar cannot be loaded right now. Try again later."
 }

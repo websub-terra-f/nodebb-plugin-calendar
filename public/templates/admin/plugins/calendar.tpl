@@ -33,8 +33,8 @@
 					<div class="mb-3">
 						<label class="form-label" for="responsesSort">{{tx("calendar_admin:responses_sort")}}</label>
 						<select class="form-select" id="responsesSort" name="responsesSort">
-							<option value="alpha">{{tx("calendar_admin:responses_sort_alpha")}}</option>
 							<option value="time">{{tx("calendar_admin:responses_sort_time")}}</option>
+							<option value="alpha">{{tx("calendar_admin:responses_sort_alpha")}}</option>
 						</select>
 						<p class="form-text">{{tx("calendar_admin:responses_sort_help")}}</p>
 					</div>
@@ -48,6 +48,13 @@
 							<a href="https://fullcalendar.io/docs/v6" target="_blank" rel="noopener">FullCalendar docs</a>
 						</p>
 					</div>
+				</div>
+
+				<div class="mb-4">
+					<h5 class="fw-bold tracking-tight settings-header">Google Calendar</h5>
+					<p class="form-text">{{tx("calendar_admin:google_help")}}</p>
+					<label class="form-label" for="googleCalendars">{{tx("calendar_admin:google_addresses")}}</label>
+					<textarea class="form-control font-monospace" id="googleCalendars" name="googleCalendars" rows="3" spellcheck="false" autocomplete="off" placeholder="https://calendar.google.com/calendar/ical/.../private-.../basic.ics"></textarea>
 				</div>
 
 				<div class="mb-4">

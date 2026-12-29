@@ -30,6 +30,13 @@ const addNavigation: filter__navigation_available = async (navs) => {
     textClass: "d-lg-none",
     text: "[[calendar:calendar]]",
   });
+  navs.push({
+    route: "/google-calendar",
+    title: "Google Calendar",
+    iconClass: "fa-calendar-check-o",
+    textClass: "d-lg-none",
+    text: "Google Calendar",
+  });
   return navs;
 };
 const adminMenu: filter__admin_header_build = async (header) => {

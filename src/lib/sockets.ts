@@ -11,6 +11,7 @@ import { getEventsByDate, escapeEvent, EventWithDeleted } from "./event";
 import { filterByPid, privilegeNames } from "./privileges";
 import { getOccurencesOfRepetition, repeats } from "./repetition";
 import { getSetting } from "./settings";
+import { getGoogleEvents, GoogleEvent } from "./googleCalendar";
 
 const privileges = (require.main as NodeJS.Module).require("./src/privileges");
 const pluginSockets = (require.main as NodeJS.Module).require("./src/socket.io/plugins");
@@ -50,6 +51,10 @@ export interface SocketReqRes {
   "plugins.calendar.getEventsByDate": {
     Request: { startDate: number; endDate: number };
     Response: EventWithDeleted[];
+  };
+  "plugins.calendar.getGoogleEvents": {
+    Request: { startDate: number; endDate: number };
+    Response: GoogleEvent[];
   };
 }
 
@@ -122,12 +127,10 @@ const getResponseHistorySocket: SocketHandler<
   "plugins.calendar.getResponseHistory"
 > = async ({ uid }, { pid, day }) => await getHistory({ uid, pid, day });
 
-const getEventsByDateSocket: SocketHandler<
-  "plugins.calendar.getEventsByDate"
-> = async ({ uid }, { startDate, endDate }) => {
-  // Repeating events are expanded per occurrence, so an unbounded range would let
-  // a client make the server generate millions of occurrences.
-  const MAX_RANGE = 1000 * 60 * 60 * 24 * 400; // a year view plus margin
+// Repeating events are expanded per occurrence, so an unbounded range would let
+// a client make the server generate millions of occurrences.
+const MAX_RANGE = 1000 * 60 * 60 * 24 * 400; // a year view plus margin
+const checkRange = (startDate: number, endDate: number) => {
   if (
     !Number.isFinite(startDate) ||
     !Number.isFinite(endDate) ||
@@ -136,6 +139,12 @@ const getEventsByDateSocket: SocketHandler<
   ) {
     throw Error("[[error:invalid-data]]");
   }
+};
+
+const getEventsByDateSocket: SocketHandler<
+  "plugins.calendar.getEventsByDate"
+> = async ({ uid }, { startDate, endDate }) => {
+  checkRange(startDate, endDate);
   const events = await getEventsByDate(startDate, endDate);
   const filtered = await filterByPid(events, uid);
 
@@ -170,6 +179,17 @@ const getEventsByDateSocket: SocketHandler<
   return withResponses;
 };
 
+// Members only, like the page
+const getGoogleEventsSocket: SocketHandler<
+  "plugins.calendar.getGoogleEvents"
+> = async ({ uid }, { startDate, endDate }) => {
+  if (!(uid > 0)) {
+    throw Error("[[error:not-logged-in]]");
+  }
+  checkRange(startDate, endDate);
+  return await getGoogleEvents(startDate, endDate);
+};
+
 pluginSockets.calendar = {
   canPostEvent: canPostEventSocket,
   getResponses: getResponsesSocket,
@@ -177,4 +197,5 @@ pluginSockets.calendar = {
   getUserResponse: getUserResponseSocket,
   getResponseHistory: getResponseHistorySocket,
   getEventsByDate: getEventsByDateSocket,
+  getGoogleEvents: getGoogleEventsSocket,
 };

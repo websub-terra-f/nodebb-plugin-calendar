@@ -6,13 +6,12 @@ import type {
   EventClickArg,
   EventInput,
   EventSourceFuncArg,
-  LocaleInput,
 } from '@fullcalendar/core';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import listPlugin from '@fullcalendar/list';
 import allLocales from '@fullcalendar/core/locales-all';
-import { getLanguage, translate } from 'translator';
+import { translate } from 'translator';
 
 import type { EventWithDeleted } from '../lib/event';
 import convertToFC, { CalendarEventProps, decode } from './convertToFC';
@@ -23,12 +22,12 @@ import displayEvent, {
   fillModal,
   showModal,
 } from './modal';
+import { findLocale, getLang } from './locale';
 import {
   alertError,
   currentPath,
   emit,
   getAjaxify,
-  getConfig,
   getHooks,
   getUid,
 } from './globals';
@@ -63,32 +62,6 @@ export const parseViews = (setting?: string): string[] => {
     .filter(x => KNOWN_VIEWS.has(x));
   const unique = Array.from(new Set(views));
   return unique.length ? unique : DEFAULT_VIEWS;
-};
-
-// ---------------------------------------------------------------------------
-// locale
-
-const getLang = (): string => {
-  let lang = '';
-  try {
-    lang = getConfig().userLang || getLanguage() || '';
-  } catch (e) {
-    lang = '';
-  }
-  return lang.replace(/_/g, '-') || 'en';
-};
-
-// Same lookup FullCalendar does: "pt-BR" → "pt-br" → "pt"
-const findLocale = (lang: string): LocaleInput | undefined => {
-  const parts = lang.toLowerCase().split('-');
-  for (let i = parts.length; i > 0; i -= 1) {
-    const code = parts.slice(0, i).join('-');
-    const found = allLocales.find(l => l.code === code);
-    if (found) {
-      return found;
-    }
-  }
-  return undefined;
 };
 
 // All list views share the button text "list"; when several are configured,
